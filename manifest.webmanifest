@@ -1,7 +1,7 @@
 {
-  "name": "Sous - where your money goes",
+  "name": "Sous - où part ton argent",
   "short_name": "Sous",
-  "description": "Private monthly salary and spending tracker. Data stays on your device.",
+  "description": "Suivi privé de salaire et de dépenses. Tes données restent sur ton appareil.",
   "start_url": "./?src=pwa",
   "scope": "./",
   "display": "standalone",
@@ -15,7 +15,7 @@
     { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Add expense", "short_name": "Add", "url": "./?add=1", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Scan receipt", "short_name": "Scan", "url": "./?scan=1", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Ajouter une dépense", "short_name": "Ajouter", "url": "./?add=1", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Scanner un reçu", "short_name": "Scanner", "url": "./?scan=1", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

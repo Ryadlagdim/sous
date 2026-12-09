@@ -1,5 +1,5 @@
 import * as L from './logic.js';
-import { T, MONTHS } from './i18n.js';
+import { T, MONTHS, MONTHS_SHORT, resolveLang } from './i18n.js';
 import * as V from './vault.js';
 import { demoData } from './demo.js';
 
@@ -20,7 +20,7 @@ S = load();
 let persistFailed = false;
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); persistFailed = false; }
-  catch { if (!persistFailed) toast(lang() === 'fr' ? 'Stockage plein ou bloqué : fais une sauvegarde.' : 'Storage full or blocked: make a backup.'); persistFailed = true; }
+  catch { if (!persistFailed) toast(t('storageFull')); persistFailed = true; }
 }
 if (L.applyAllRecurring(S)) save();
 
@@ -30,7 +30,9 @@ let urls = []; // object URLs to revoke
 let draft = null;
 
 // ---------- i18n / format ----------
-const lang = () => S.settings.lang || (/^fr/i.test(navigator.language || '') ? 'fr' : 'en');
+const navLanguages = () => (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language]);
+const lang = () => resolveLang(S.settings.lang, navLanguages());
+const MANIFESTS = { fr: 'manifest.webmanifest', en: 'manifest.en.webmanifest' };
 const t = (k, ...a) => { const v = (T[lang()] || T.en)[k]; return typeof v === 'function' ? v(...a) : v ?? k; };
 const fmtCache = {};
 function fmt(n, opts = {}) {
@@ -84,7 +86,7 @@ function trendBars(rows) {
     const x = i * gw + gw * 0.14, bw = gw * 0.34;
     const hi = (r.income / max) * (H - pad), hs = (r.spent / max) * (H - pad);
     g += `<rect x="${x}" y="${H - pad - hi}" width="${bw}" height="${hi}" rx="4" fill="var(--ok)" opacity=".55"/><rect x="${x + bw + 3}" y="${H - pad - hs}" width="${bw}" height="${hs}" rx="4" fill="var(--pri2)"/>`;
-    g += `<text x="${i * gw + gw / 2}" y="${H - 6}" text-anchor="middle" font-size="11" style="fill:var(--mut)">${esc(MONTHS[lang()][Number(r.ym.slice(5)) - 1].slice(0, 4))}</text>`;
+    g += `<text x="${i * gw + gw / 2}" y="${H - 6}" text-anchor="middle" font-size="11" style="fill:var(--mut)">${esc(MONTHS_SHORT[lang()][Number(r.ym.slice(5)) - 1])}</text>`;
     if (r.spent > 0) g += `<text x="${x + bw + 3 + bw / 2}" y="${H - pad - hs - 4}" text-anchor="middle" font-size="10">${esc(fmt(r.spent, { compact: true }))}</text>`;
   });
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(t('trend6'))}">${g}</svg>`;
@@ -175,13 +177,13 @@ function viewDay() {
   const todayStr = L.today();
   const week = Array.from({ length: 7 }, (_, i) => { const x = new Date(`${todayStr}T12:00:00`); x.setDate(x.getDate() - 6 + i); return L.today(x); });
   const ratio = ds.allowance ? ds.spent / ds.allowance : 0;
-  return `<div class="monthnav"><button data-act="prevDay" aria-label="${esc(t('prev'))}">‹</button><b>${esc(d === todayStr ? t('today') : dayLabel(d, { weekday: 'long', day: 'numeric', month: 'long' }))}</b><button data-act="nextDay" aria-label="${esc(t('next'))}" ${d >= todayStr ? 'disabled' : ''}>›</button></div>${banners()}
+  return `<div class="monthnav"><button data-act="prevDay" aria-label="${esc(t('prevDay'))}">‹</button><b>${esc(d === todayStr ? t('today') : dayLabel(d, { weekday: 'long', day: 'numeric', month: 'long' }))}</b><button data-act="nextDay" aria-label="${esc(t('nextDay'))}" ${d >= todayStr ? 'disabled' : ''}>›</button></div>${banners()}
   <div class="grid two">
   <section class="card hero"><div class="lbl">${esc(ds.allowance == null ? t('spent') : ds.over ? t('overBy') : t('dayLeft'))}</div>
     <div class="big ${ds.over ? 'neg' : ''}">${esc(ds.allowance == null ? fmt(ds.spent) : fmt(Math.abs(ds.left)))}</div>
     <small>${esc(t('spent'))} ${esc(fmt(ds.spent))}${ds.allowance != null ? ` · ${esc(t('allowance'))} ${esc(fmt(ds.allowance))}` : ''}</small>
     ${ds.allowance != null ? bar(ratio, ds.over ? 'over' : '') : `<div class="small" style="margin-top:10px">${esc(t('noAllowance'))}</div>`}</section>
-  <section class="card"><h2>🔥</h2><div class="streak"><div><b>${st.logging}</b><span class="small mut">${esc(t('streakLog'))}</span></div><div><b>${st.under}</b><span class="small mut">${esc(t('streakUnder'))}</span></div></div>
+  <section class="card"><h2>🔥</h2><div class="streak"><div><b>${st.logging}</b><span class="small mut">${esc(t('streakLog', st.logging))}</span></div><div><b>${st.under}</b><span class="small mut">${esc(t('streakUnder', st.under))}</span></div></div>
     <div class="week" style="margin-top:12px">${week.map((x) => { const y = L.dayStats(S, x); return `<button data-act="pickDay" data-d="${x}" class="${x === d ? 'sel' : ''} ${y.allowance != null && y.spent > 0 ? (y.over ? 'over' : 'ok') : ''}"><span>${esc(dayLabel(x, { weekday: 'narrow' }))}</span><b>${Number(x.slice(8))}</b></button>`; }).join('')}</div></section>
   <section class="card span2">${ds.items.length ? ds.items.map((e) => entryRow(e)).join('') : `<div class="empty">${esc(t('nothingDay'))}</div>`}<div class="btns"><button class="btn" data-act="addOn" data-d="${d}">+ ${esc(t('add'))}</button></div></section></div>`;
 }
@@ -190,7 +192,7 @@ function viewBudget() {
   const sal = S.settings.salary;
   const s = L.monthStats(S, ui.ym);
   const catRows = S.categories.map((c) => `<div class="item" style="cursor:default"><div class="ico" style="background:${c.color}26">${c.icon}</div><div class="mid"><b>${esc(cname(c))}</b><span class="mut small">${esc(t('spent'))}: ${esc(fmt(s.byCat.find((x) => x.id === c.id)?.spent || 0))} ${esc(t('thisMonth'))}</span></div><input style="width:110px;text-align:right" inputmode="decimal" data-chg="budget" data-id="${esc(c.id)}" value="${c.budget || ''}" placeholder="0" aria-label="${esc(cname(c))}"></div>`).join('');
-  const recs = S.recurring.map((r) => `<div class="item" data-act="editRec" data-id="${esc(r.id)}"><div class="ico" style="background:${cat(r.cat).color}26">${cat(r.cat).icon}</div><div class="mid"><b>${esc(r.note || cname(cat(r.cat)))}</b><span class="mut small">${esc(t('every'))} ${r.day}${r.active ? '' : ' · pause'}</span></div><div class="amt">${esc(fmt(r.amount))}</div></div>`).join('');
+  const recs = S.recurring.map((r) => `<div class="item" data-act="editRec" data-id="${esc(r.id)}"><div class="ico" style="background:${cat(r.cat).color}26">${cat(r.cat).icon}</div><div class="mid"><b>${esc(r.note || cname(cat(r.cat)))}</b><span class="mut small">${esc(t('every'))} ${r.day}${r.active ? '' : ` · ${esc(t('pause'))}`}</span></div><div class="amt">${esc(fmt(r.amount))}</div></div>`).join('');
   return `<div class="grid two">
   <section class="card"><h2>${esc(t('salarySetup'))}</h2><div class="mut small">${esc(t('salaryHint'))}</div>
     <label>${esc(t('salaryAmount'))}</label><input id="sal-amt" inputmode="decimal" value="${sal.amount || ''}" placeholder="0">
@@ -206,7 +208,7 @@ function viewSavings() {
   const hist = [...S.savings].sort((a, b) => b.date.localeCompare(a.date) || 0).slice(0, 30);
   const gname = (id) => S.goals.find((g) => g.id === id)?.name || '';
   const max = Math.max(1, ...sm.months.map((m) => Math.abs(m.saved)));
-  const bars = sm.months.map((m) => `<div style="flex:1 1 0;min-width:0;text-align:center"><div style="height:70px;display:flex;align-items:flex-end;justify-content:center"><div style="width:70%;height:${Math.max(3, Math.round(Math.abs(m.saved) / max * 70))}px;background:${m.saved < 0 ? 'var(--bad)' : 'var(--ok)'};border-radius:6px 6px 0 0"></div></div><div class="small mut">${esc(MONTHS[lang()][Number(m.ym.slice(5)) - 1].slice(0, 3))}</div><div class="small" style="overflow:hidden;text-overflow:ellipsis"><b>${esc(Math.round(m.saved).toLocaleString(lang() === 'fr' ? 'fr-FR' : 'en-US'))}</b></div></div>`).join('');
+  const bars = sm.months.map((m) => `<div style="flex:1 1 0;min-width:0;text-align:center"><div style="height:70px;display:flex;align-items:flex-end;justify-content:center"><div style="width:70%;height:${Math.max(3, Math.round(Math.abs(m.saved) / max * 70))}px;background:${m.saved < 0 ? 'var(--bad)' : 'var(--ok)'};border-radius:6px 6px 0 0"></div></div><div class="small mut">${esc(MONTHS_SHORT[lang()][Number(m.ym.slice(5)) - 1])}</div><div class="small" style="overflow:hidden;text-overflow:ellipsis"><b>${esc(Math.round(m.saved).toLocaleString(lang() === 'fr' ? 'fr-FR' : 'en-US'))}</b></div></div>`).join('');
   const goals = S.goals.map((g) => { const p = L.goalProgress(g); return `<div style="margin:12px 0"><div class="row between"><b>🎯 ${esc(g.name)}</b><span class="small ${p.done ? 'ok' : 'mut'}">${p.done ? esc(t('goalDone')) : `${esc(t('remaining'))} ${esc(fmt(p.remaining, { compact: true }))}`}</span></div>${bar(p.pct)}<div class="row between small mut" style="margin-top:4px"><span>${esc(fmt(g.saved))} / ${esc(fmt(g.target))}</span><span><a href="#" data-act="saveAside" data-id="${esc(g.id)}" style="color:var(--pri)">+ ${esc(t('contribute'))}</a> · <a href="#" data-act="delGoal" data-id="${esc(g.id)}" class="bad">${esc(t('delete'))}</a></span></div></div>`; }).join('');
   const rows = hist.map((e) => `<div class="item" data-act="delSaving" data-id="${esc(e.id)}"><div class="ico" style="background:${e.amount > 0 ? 'rgba(22,163,74,.15)' : 'rgba(239,68,68,.15)'}">${e.amount > 0 ? '💰' : '↩️'}</div><div class="mid"><b>${esc(e.note || (e.goal ? gname(e.goal) : t('noGoalOpt')))}</b><span class="mut small">${esc(dayLabel(e.date))}${e.goal && e.note ? ` · 🎯 ${esc(gname(e.goal))}` : ''}</span></div><div class="amt ${e.amount > 0 ? 'in' : ''}">${e.amount > 0 ? '+' : '-'}${esc(fmt(Math.abs(e.amount)))}</div></div>`).join('');
   return `${monthNav()}<div class="grid two">
@@ -233,7 +235,7 @@ function viewInsights() {
   <section class="card"><h2>${esc(t('compare'))}</h2><div class="row between"><span>${esc(monthName(L.shiftMonth(ym, -1)))}</span><b>${esc(fmt(c.b.spent))}</b></div><div class="row between"><span>${esc(monthName(ym))}</span><b>${esc(fmt(c.a.spent))}</b></div><div class="${c.diff > 0 ? 'bad' : 'ok'}" style="margin:6px 0 10px;font-weight:700">${c.diff === 0 ? esc(t('same')) : `${c.diff > 0 ? '+' : ''}${esc(fmt(c.diff))} ${esc(dtxt(c))}`}</div>
     ${c.rows.slice(0, 8).map((r) => `<div class="row between small" style="padding:4px 0"><span>${catTag(r.id)}</span><span class="${r.diff > 0 ? 'bad' : r.diff < 0 ? 'ok' : 'mut'}">${r.diff > 0 ? '+' : ''}${esc(fmt(r.diff, { compact: true }))} ${esc(dtxt(r))}</span></div>`).join('')}</section>
   <section class="card"><h2>${esc(t('trend6'))}</h2>${trendBars(tr)}<div class="small mut"><span style="color:var(--ok)">■</span> ${esc(t('income'))} &nbsp; <span style="color:var(--pri2)">■</span> ${esc(t('spent'))}</div></section>
-  <section class="card span2"><h2>${esc(t('subsFound'))}</h2><div class="mut small">${esc(t('subsHint'))}</div>${subs.length ? subs.map((x, i) => `<div class="item" style="cursor:default"><div class="ico" style="background:${cat(x.cat).color}26">${cat(x.cat).icon}</div><div class="mid"><b>${esc(x.note)}</b><span class="mut small">${x.months} ${lang() === 'fr' ? 'mois' : 'months'} · ${esc(fmt(x.amount))}</span></div><button class="btn sm sec" data-act="subToRec" data-i="${i}">${esc(t('makeRec'))}</button></div>`).join('') : `<div class="mut" style="margin-top:8px">${esc(t('noSubs'))}</div>`}</section></div>`;
+  <section class="card span2"><h2>${esc(t('subsFound'))}</h2><div class="mut small">${esc(t('subsHint'))}</div>${subs.length ? subs.map((x, i) => `<div class="item" style="cursor:default"><div class="ico" style="background:${cat(x.cat).color}26">${cat(x.cat).icon}</div><div class="mid"><b>${esc(x.note)}</b><span class="mut small">${esc(t('monthsCount', x.months))} · ${esc(fmt(x.amount))}</span></div><button class="btn sm sec" data-act="subToRec" data-i="${i}">${esc(t('makeRec'))}</button></div>`).join('') : `<div class="mut" style="margin-top:8px">${esc(t('noSubs'))}</div>`}</section></div>`;
 }
 
 function viewReceipts() {
@@ -251,12 +253,12 @@ function viewReceipts() {
     : ui.rview === 'gallery' ? `<div class="gallery">${list.map((r) => `<div class="rcard" data-act="openReceipt" data-id="${esc(r.id)}"><img alt="" loading="lazy" src="${img(r)}"><div><b>${esc(r.merchant || cname(cat(r.cat)))}</b><span class="mut">${esc(dayLabel(r.date, { day: 'numeric', month: 'short', year: '2-digit' }))}</span><br><b>${esc(fmt(r.amount))}</b></div></div>`).join('')}</div>`
     : list.map((r) => `<div class="item" data-act="openReceipt" data-id="${esc(r.id)}"><img class="thumb" style="width:52px;height:52px" alt="" src="${img(r)}"><div class="mid"><b>${esc(r.merchant || cname(cat(r.cat)))}</b><span class="mut small">${esc(dayLabel(r.date))} · ${catTag(r.cat)}</span></div><div class="amt">${esc(fmt(r.amount))}</div></div>`).join('');
   return `<div class="grid"><section class="card"><h2>🧾 ${esc(t('receipts'))}</h2><div class="mut small">${esc(t('receiptsHint'))}</div>
-    <div class="filters" style="margin-top:10px"><input class="full" id="rq" type="search" placeholder="${esc(t('searchPh'))}" value="${esc(ui.rq)}" autocomplete="off">
+    <div class="filters" style="margin-top:10px"><input class="full" id="rq" type="search" placeholder="${esc(t('searchReceiptsPh'))}" value="${esc(ui.rq)}" autocomplete="off">
     <select id="rmonth"><option value="">${esc(t('allMonths'))}</option>${months.map((m) => `<option value="${m}" ${ui.rmonth === m ? 'selected' : ''}>${esc(monthName(m))}</option>`).join('')}</select>
     <select id="rcat"><option value="">${esc(t('allCats'))}</option>${S.categories.map((c) => `<option value="${esc(c.id)}" ${ui.rcat === c.id ? 'selected' : ''}>${c.icon} ${esc(cname(c))}</option>`).join('')}</select>
     <select id="rsort" aria-label="${esc(t('sortBy'))}">${[['dateDesc', 'sDateDesc'], ['dateAsc', 'sDateAsc'], ['valDesc', 'sValDesc'], ['valAsc', 'sValAsc'], ['merchant', 'sMerchant']].map(([v, k]) => `<option value="${v}" ${ui.rsort === v ? 'selected' : ''}>${esc(t(k))}</option>`).join('')}</select>
     <div class="seg"><button class="${ui.rview === 'gallery' ? 'on' : ''}" data-act="rview" data-v="gallery">▦ ${esc(t('gallery'))}</button><button class="${ui.rview === 'list' ? 'on' : ''}" data-act="rview" data-v="list">☰ ${esc(t('list'))}</button></div></div>
-    <div class="row between small mut" style="margin-top:10px"><span>${list.length} / ${R.length} ${esc(t('receiptCount'))} · ${esc(fmt(L.sum(list.map((r) => ({ amount: r.amount })))))}</span><span>${esc(t('storageUsed'))}: ${bytes < 1048576 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1048576).toFixed(1)} MB`}</span></div></section>
+    <div class="row between small mut" style="margin-top:10px"><span>${list.length} / ${R.length} ${esc(t('receiptCount', R.length))} · ${esc(fmt(L.sum(list.map((r) => ({ amount: r.amount })))))}</span><span>${esc(t('storageUsed'))}: ${bytes < 1048576 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1048576).toFixed(1)} MB`}</span></div></section>
     <section class="card">${body}</section>
     ${R.length ? `<section class="card"><h3>${esc(t('compressAll'))}</h3><div class="mut small">${esc(t('quality'))}</div><div class="btns"><button class="btn sec sm" data-act="compress" data-q="low">${esc(t('qLow'))}</button><button class="btn sec sm" data-act="compress" data-q="medium">${esc(t('qMed'))}</button></div></section>` : ''}</div>`;
 }
@@ -265,7 +267,7 @@ function viewSettings() {
   const s = S.settings;
   return `<div class="grid two">
   <section class="card"><h2>${esc(t('settings'))}</h2>
-    <label>${esc(t('language'))}</label><div class="seg"><button class="${lang() === 'fr' ? 'on' : ''}" data-act="setLang" data-v="fr">Français</button><button class="${lang() === 'en' ? 'on' : ''}" data-act="setLang" data-v="en">English</button></div>
+    <label>${esc(t('language'))}</label><div class="seg">${[['', t('auto')], ['fr', 'Français'], ['en', 'English']].map(([v, l]) => `<button class="${(s.lang || '') === v ? 'on' : ''}" data-act="setLang" data-v="${v}">${esc(l)}</button>`).join('')}</div><div class="small mut">${esc(t('langHint'))}</div>
     <label>${esc(t('currency'))}</label><select id="cur">${L.CURRENCIES.map((c) => `<option ${c === s.currency ? 'selected' : ''}>${c}</option>`).join('')}</select>
     <label>${esc(t('theme'))}</label><div class="seg">${['auto', 'light', 'dark'].map((x) => `<button class="${s.theme === x ? 'on' : ''}" data-act="setTheme" data-v="${x}">${esc(t(x))}</button>`).join('')}</div>
     <label>${esc(t('quality'))}</label><select id="rq-level">${[['low', 'qLow'], ['medium', 'qMed'], ['high', 'qHigh']].map(([v, k]) => `<option value="${v}" ${(localStorage.getItem('sous.q') || 'medium') === v ? 'selected' : ''}>${esc(t(k))}</option>`).join('')}</select></section>
@@ -284,13 +286,16 @@ function applyTheme() {
   const dark = th === 'dark' || (th === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   document.documentElement.lang = lang();
+  document.title = t('title');
   const m = $('meta[name=theme-color]'); if (m) m.content = dark ? '#0b1220' : '#0f766e';
+  const man = $('link[rel=manifest]'); if (man) man.href = MANIFESTS[lang()] || MANIFESTS.fr;
 }
 function render() {
   applyTheme();
   urls.forEach((u) => URL.revokeObjectURL(u)); urls = [];
   $('#top').innerHTML = `<div class="brand">Sous<small>${esc(t('tagline'))}</small></div><button class="iconbtn" data-act="tab" data-v="settings" aria-label="${esc(t('settings'))}">⚙️</button>`;
   $('#nav').innerHTML = `<div class="in">${TABS.map(([id, ic, k]) => `<button class="${ui.tab === id ? 'on' : ''}" data-act="tab" data-v="${id}"><span>${ic}</span>${esc(t(k))}</button>`).join('')}</div>`;
+  $('#nav').setAttribute('aria-label', t('navMain'));
   $('#fab').setAttribute('aria-label', t('add'));
   $('#view').innerHTML = VIEWS[ui.tab]();
   if (ui.tab === 'settings') updateStorage();
@@ -410,7 +415,7 @@ async function saveEntry(more) {
         const rid = draft.linked?.id || L.uid();
         await V.putReceipt({ id: rid, expenseId: row.id, blob: draft.blob, merchant: draft.ocr?.merchant || note, amount, date, cat: c, size: draft.blob.size, created: Date.now(), ...draft.meta });
         await refreshReceipts();
-      } catch { toast(lang() === 'fr' ? 'Reçu non enregistré (stockage).' : 'Receipt not saved (storage).'); }
+      } catch { toast(t('receiptNotSaved')); }
     } else if (draft.linked) {
       try { await V.putReceipt({ ...draft.linked, amount, date, cat: c, merchant: draft.linked.merchant || note }); await refreshReceipts(); } catch { /* ignore */ }
     }
@@ -474,11 +479,11 @@ async function importFile(file) {
   try {
     const text = await file.text();
     if (/\.csv$/i.test(file.name) || /^type,|^date,/i.test(text.trimStart())) {
-      const r = L.importCSV(S, text); save(); render(); toast(`${t('imported')}: ${r.added} (${r.skipped} ${t('skippedRows')})`); return;
+      const r = L.importCSV(S, text); save(); render(); toast(`${t('imported')}: ${r.added} (${r.skipped} ${t('skippedRows', r.skipped)})`); return;
     }
     const raw = JSON.parse(text);
     const next = L.sanitizeState(raw);
-    if (!confirm(lang() === 'fr' ? 'Remplacer les données actuelles par cette sauvegarde ?' : 'Replace current data with this backup?')) return;
+    if (!confirm(t('importReplace'))) return;
     S = next;
     if (Array.isArray(raw.receipts) && V.vaultAvailable()) {
       await V.clearReceipts();
@@ -498,7 +503,7 @@ async function prefetchScanner() {
     const b = new URL('../vendor/tesseract/', import.meta.url).href;
     for (const f of ['tesseract.min.js', 'worker.min.js', simd ? 'tesseract-core-simd-lstm.wasm.js' : 'tesseract-core-lstm.wasm.js', 'lang/eng.traineddata.gz', 'lang/fra.traineddata.gz']) { const r = await fetch(b + f); if (!r.ok) throw new Error(f); await r.arrayBuffer(); }
     toast(`✅ ${t('prefetchDone')}`);
-  } catch { toast(lang() === 'fr' ? 'Échec du téléchargement (connexion ?)' : 'Download failed (connection?)'); }
+  } catch { toast(t('downloadFailed')); }
   if (btn) { btn.disabled = false; btn.textContent = t('prefetch'); }
 }
 
@@ -538,7 +543,7 @@ const A = {
   },
   addRec: () => recForm(null),
   editRec: (el) => recForm(S.recurring.find((r) => r.id === el.dataset.id)),
-  addGoal: () => genericForm({ title: t('addGoal'), fields: [{ id: 'n', label: t('goalName') }, { id: 'a', label: t('goalTarget'), dec: true }], onSubmit: () => { const a = L.parseAmount(gval('a')); if (!(a > 0)) return toast(t('invalidAmount')); S.goals.push({ id: L.uid(), name: gval('n').trim().slice(0, 60) || 'Goal', target: L.round2(a), saved: 0 }); save(); closeSheet(); render(); } }),
+  addGoal: () => genericForm({ title: t('addGoal'), fields: [{ id: 'n', label: t('goalName') }, { id: 'a', label: t('goalTarget'), dec: true }], onSubmit: () => { const a = L.parseAmount(gval('a')); if (!(a > 0)) return toast(t('invalidAmount')); S.goals.push({ id: L.uid(), name: gval('n').trim().slice(0, 60) || t('goalDefault'), target: L.round2(a), saved: 0 }); save(); closeSheet(); render(); } }),
   contribute: (el) => A.saveAside(el),
   saveAside: (el) => savingForm(1, el?.dataset?.id || ''),
   withdraw: () => savingForm(-1, ''),
@@ -547,15 +552,15 @@ const A = {
   delGoal: (el) => { if (confirm(`${t('delete')}?`)) { S.goals = S.goals.filter((g) => g.id !== el.dataset.id); save(); render(); } },
   subToRec: (el) => { const x = L.detectSubscriptions(S)[Number(el.dataset.i)]; if (!x) return; S.recurring.push({ id: L.uid(), amount: x.amount, cat: x.cat, note: x.note, day: x.day, start: L.ymOf(L.today()), active: true }); L.applyAllRecurring(S); save(); render(); toast(t('recAdded')); },
   report: () => openSheet(`<h2>📄 ${esc(t('report'))}</h2><pre class="report" id="rep">${esc(reportText())}</pre><div class="btns noprint"><button class="btn sec" data-act="closeSheet">${esc(t('close'))}</button><button class="btn sec" data-act="copyRep">${esc(t('copy'))}</button><button class="btn" data-act="printRep">${esc(t('print'))}</button></div>`),
-  copyRep: async () => { try { await navigator.clipboard.writeText($('#rep').textContent); toast(t('copied')); } catch { toast('Copy failed'); } },
+  copyRep: async () => { try { await navigator.clipboard.writeText($('#rep').textContent); toast(t('copied')); } catch { toast(t('copyFailed')); } },
   printRep: () => window.print(),
-  setLang: (el) => { S.settings.lang = el.dataset.v; save(); render(); },
+  setLang: (el) => { S.settings.lang = el.dataset.v || null; save(); render(); },
   setTheme: (el) => { S.settings.theme = el.dataset.v; save(); render(); },
   exportJson: () => { download(`sous-backup-${L.today()}.json`, L.exportJSON(S)); S.settings.lastBackup = L.today(); save(); render(); },
-  exportFull, exportCsv: () => download(`sous-${L.today()}.csv`, L.exportCSV(S), 'text/csv'),
+  exportFull, exportCsv: () => download(`sous-${L.today()}.csv`, L.exportCSV(S, lang()), 'text/csv'),
   importPick: () => $('#import').click(),
   prefetch: prefetchScanner,
-  demo: () => { if (confirm(t('demoConfirm'))) { demoData(S); save(); render(); toast(t('demoLoaded')); } },
+  demo: () => { if (confirm(t('demoConfirm'))) { demoData(S, new Date(), lang()); save(); render(); toast(t('demoLoaded')); } },
   wipe: async () => { if (!confirm(t('wipeConfirm'))) return; S = L.defaultState(); save(); try { await V.clearReceipts(); } catch { /* none */ } R = []; render(); },
   editCat: (el) => catForm(S.categories.find((c) => c.id === el.dataset.id)),
   addCat: () => catForm(null),
@@ -597,7 +602,7 @@ function recForm(r) {
 function catForm(c) {
   genericForm({
     title: c ? t('edit') : t('newCat'),
-    fields: [{ id: 'i', label: 'Emoji', value: c?.icon || '📦' }, { id: 'n', label: t('catName'), value: c ? cname(c) : '' }],
+    fields: [{ id: 'i', label: t('emoji'), value: c?.icon || '📦' }, { id: 'n', label: t('catName'), value: c ? cname(c) : '' }],
     danger: c && c.id !== 'other' ? () => { if (!confirm(t('catRemove'))) return; S.expenses.forEach((e) => { if (e.cat === c.id) e.cat = 'other'; }); S.recurring.forEach((e) => { if (e.cat === c.id) e.cat = 'other'; }); S.categories = S.categories.filter((x) => x.id !== c.id); save(); closeSheet(); render(); } : null,
     onSubmit: () => {
       const name = gval('n').trim().slice(0, 40); if (!name) return;

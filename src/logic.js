@@ -205,13 +205,13 @@ export function search(state, q, ym = null) {
 export function exportJSON(state) { return JSON.stringify({ app: 'sous', ...state }, null, 2); }
 
 const csvCell = (v) => { const s = String(v ?? ''); return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-export function exportCSV(state) {
+export function exportCSV(state, lang = 'en') {
   const rows = [['type', 'date', 'amount', 'category', 'note']];
   for (const i of state.incomes) rows.push(['income', i.date, i.amount, i.source || '', i.note || '']);
   for (const v of state.savings || []) rows.push(['saving', v.date, v.amount, '', v.note || '']);
   for (const e of [...state.expenses].sort((a, b) => a.date.localeCompare(b.date))) {
     const c = state.categories.find((x) => x.id === e.cat);
-    rows.push(['expense', e.date, e.amount, c ? c.en : e.cat, e.note || '']);
+    rows.push(['expense', e.date, e.amount, c ? c[lang] || c.en : e.cat, e.note || '']);
   }
   return rows.map((r) => r.map(csvCell).join(',')).join('\n');
 }

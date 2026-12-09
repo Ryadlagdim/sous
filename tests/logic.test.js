@@ -274,3 +274,16 @@ test('savings: add, withdraw, goal link, target, summary, sanitize, csv', () => 
   assert.equal(fresh.savings.length, 2); assert.equal(fresh.expenses.length, 1);
   const again = L.importCSV(fresh, csv); assert.equal(again.added, 0);
 });
+
+test('CSV export writes category names in the app language', () => {
+  const st = mk();
+  const en = L.exportCSV(st, 'en');
+  const fr = L.exportCSV(st, 'fr');
+  assert.ok(en.includes('Groceries'), en);
+  assert.ok(fr.includes('Courses'), fr);
+  assert.ok(!fr.includes('Groceries'), fr);
+  // the header row stays the same, so an import still recognises the file
+  assert.equal(en.split('\n')[0], fr.split('\n')[0]);
+  const back = L.defaultState();
+  assert.equal(L.importCSV(back, fr).added, 5); // 4 expenses + 1 income
+});
