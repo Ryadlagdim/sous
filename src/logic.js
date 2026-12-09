@@ -22,13 +22,14 @@ export const CURRENCIES = ['MAD', 'EUR', 'USD', 'GBP', 'CAD', 'AED', 'SAR', 'CHF
 export function defaultState() {
   return {
     schema: SCHEMA,
-    settings: { lang: null, currency: 'MAD', theme: 'auto', lastBackup: null, salary: { amount: 0, day: 1, source: '' } },
+    settings: { lang: null, currency: 'MAD', theme: 'auto', lastBackup: null, salary: { amount: 0, day: 1, source: '' }, savingsTarget: 0 },
     categories: DEFAULT_CATEGORIES.map((c) => ({ ...c, budget: 0 })),
     expenses: [], // {id,date:'YYYY-MM-DD',amount,cat,note,rec?}
     incomes: [], // {id,date,amount,source,note,auto?}
     recurring: [], // {id,amount,cat,note,day,start:'YYYY-MM',active}
     skipped: [], // generated ids the user deleted, so they are not regenerated
     goals: [], // {id,name,target,saved}
+    savings: [], // {id,date,amount (+ put aside, - withdrawn),goal?,note}
   };
 }
 
@@ -137,8 +138,11 @@ export function monthStats(state, ym, now = new Date()) {
   const variableSoFar = spent - fixedSoFar;
   const projected = ym === cur ? round2(fixedSoFar + pendingFixed + (dayNow > 0 ? (variableSoFar / dayNow) * n : 0)) : spent;
   const daysLeft = ym === cur ? n - dayNow : 0;
-  const safePerDay = ym === cur && daysLeft > 0 ? Math.max(0, left) / daysLeft : 0;
-  return { ym, spent, income, left, daily, byCat, totalBudget, dayNow, daysInMonth: n, avgPerDay, projected, daysLeft, safePerDay,
+  const saved = sum(inMonth(state.savings || [], ym));
+  const target = Math.max(0, state.settings.savingsTarget || 0);
+  const reserve = ym === cur ? Math.max(0, target - saved) : 0; // still to put aside this month
+  const safePerDay = ym === cur && daysLeft > 0 ? Math.max(0, left - reserve) / daysLeft : 0;
+  return { ym, spent, income, left, saved, savingsTarget: target, free: round2(left - saved), daily, byCat, totalBudget, dayNow, daysInMonth: n, avgPerDay, projected, daysLeft, safePerDay,
     count: ex.length, savingsRate: income > 0 ? left / income : null,
     biggest: [...ex].sort((a, b) => b.amount - a.amount)[0] || null };
 }
@@ -204,6 +208,7 @@ const csvCell = (v) => { const s = String(v ?? ''); return /[",\n;]/.test(s) ? `
 export function exportCSV(state) {
   const rows = [['type', 'date', 'amount', 'category', 'note']];
   for (const i of state.incomes) rows.push(['income', i.date, i.amount, i.source || '', i.note || '']);
+  for (const v of state.savings || []) rows.push(['saving', v.date, v.amount, '', v.note || '']);
   for (const e of [...state.expenses].sort((a, b) => a.date.localeCompare(b.date))) {
     const c = state.categories.find((x) => x.id === e.cat);
     rows.push(['expense', e.date, e.amount, c ? c.en : e.cat, e.note || '']);
@@ -242,12 +247,19 @@ export function importCSV(state, text) {
   const seen = new Set([
     ...state.expenses.map((e) => keyOf('expense', e.date, e.amount, e.cat, e.note || '')),
     ...state.incomes.map((i) => keyOf('income', i.date, i.amount, i.source || '', i.note || '')),
+    ...(state.savings || []).map((v) => keyOf('saving', v.date, v.amount, '', v.note || '')),
   ]);
   for (const r of body) {
     const [type, date, amt, cat, note] = hasType ? r : ['expense', ...r];
     const amount = round2(parseAmount(amt));
-    if (!isDate((date || '').trim()) || !(amount > 0)) { skipped++; continue; }
+    const isSaving = type.trim().toLowerCase() === 'saving';
+    if (!isDate((date || '').trim()) || !(isSaving ? amount !== 0 && Number.isFinite(amount) : amount > 0)) { skipped++; continue; }
     const d = date.trim();
+    if (isSaving) {
+      const k = keyOf('saving', d, amount, '', note || '');
+      if (seen.has(k)) { skipped++; continue; }
+      seen.add(k); (state.savings ||= []).push({ id: uid(), date: d, amount, goal: '', note: note || '' }); added++; continue;
+    }
     if (type.trim().toLowerCase() === 'income') {
       const k = keyOf('income', d, amount, cat || '', note || '');
       if (seen.has(k)) { skipped++; continue; }
@@ -295,6 +307,11 @@ export function sanitizeState(raw) {
   }));
   st.skipped = arr(raw.skipped).map((x) => str(x, 100));
   st.goals = arr(raw.goals).slice(0, 50).filter((g) => g && num(g.target) > 0).map((g) => ({ id: str(g.id || uid(), 80), name: str(g.name || 'Goal', 60), target: round2(num(g.target)), saved: Math.max(0, round2(num(g.saved))) }));
+  const gids = new Set(st.goals.map((g) => g.id));
+  st.savings = arr(raw.savings).filter((v) => v && isDate(v.date) && num(v.amount) !== 0).map((v) => ({
+    id: str(v.id || uid(), 80), date: v.date, amount: round2(num(v.amount)), goal: gids.has(v.goal) ? v.goal : '', note: str(v.note, 80),
+  }));
+  st.settings.savingsTarget = Math.max(0, round2(num(s.savingsTarget)));
   st.settings.lastBackup = isDate(String(s.lastBackup)) ? s.lastBackup : null;
   return st;
 }
@@ -369,7 +386,7 @@ export function parseReceipt(text, now = new Date()) {
 /** Daily allowance for a month: budget total if set, else income, spread over the days. null when unknown. */
 export function dailyAllowance(state, ym) {
   const s = monthStats(state, ym);
-  const base = s.totalBudget > 0 ? s.totalBudget : s.income;
+  const base = s.totalBudget > 0 ? s.totalBudget : Math.max(0, s.income - s.savingsTarget);
   return base > 0 ? round2(base / s.daysInMonth) : null;
 }
 
@@ -443,6 +460,35 @@ export function budgetLevel(state, catId, ym) {
 
 // ---------- goals ----------
 export function goalProgress(g) { return { pct: Math.min(1, g.saved / g.target), remaining: Math.max(0, round2(g.target - g.saved)), done: g.saved >= g.target }; }
+
+/** Put aside (amount > 0) or withdraw (amount < 0). Linked goals follow. Returns the entry. */
+export function addSaving(state, { date, amount, goal = '', note = '' }) {
+  const a = round2(amount);
+  if (!(Number.isFinite(a) && a !== 0)) return null;
+  const g = state.goals.find((x) => x.id === goal);
+  const e = { id: uid(), date, amount: a, goal: g ? g.id : '', note: String(note || '').slice(0, 80) };
+  (state.savings ||= []).push(e);
+  if (g) g.saved = Math.max(0, round2(g.saved + a));
+  return e;
+}
+export function removeSaving(state, id) {
+  const i = (state.savings || []).findIndex((x) => x.id === id);
+  if (i < 0) return null;
+  const [e] = state.savings.splice(i, 1);
+  const g = state.goals.find((x) => x.id === e.goal);
+  if (g) g.saved = Math.max(0, round2(g.saved - e.amount));
+  return e;
+}
+/** Savings picture for a month: saved vs target, all-time total (entries + goals without entries), last 6 months. */
+export function savingsSummary(state, ym) {
+  const s = monthStats(state, ym);
+  const list = state.savings || [];
+  const total = round2(list.reduce((a, x) => a + x.amount, 0));
+  const goalsBase = round2(state.goals.reduce((a, g) => a + g.saved, 0) - list.filter((x) => x.goal).reduce((a, x) => a + x.amount, 0));
+  const months = Array.from({ length: 6 }, (_, i) => { const m = shiftMonth(ym, i - 5); return { ym: m, saved: sum(inMonth(list, m)) }; });
+  const target = s.savingsTarget;
+  return { saved: s.saved, target, pct: target > 0 ? Math.max(0, Math.min(1, s.saved / target)) : null, toGo: Math.max(0, round2(target - s.saved)), total, goalsBase, overall: round2(total + Math.max(0, goalsBase)), months, rate: s.income > 0 ? s.saved / s.income : null };
+}
 
 // ---------- month report (plain text, for copy/share) ----------
 export function reportData(state, ym) {

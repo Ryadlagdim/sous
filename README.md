@@ -13,7 +13,7 @@ Live: https://ryadlagdim.github.io/sous/
 - **Budgets and alerts**: budget per category, a toast at 80% and when you go over.
 - **Recurring expenses**: rent, subscriptions, added automatically on their day. A **subscription detector** suggests recurring costs it finds in your history.
 - **Insights and comparison**: plain sentences ("Groceries is up 40%"), month vs previous month per category, 6-month trend, month report you can copy or print.
-- **Savings goals** with progress.
+- **Savings**: a dedicated tab. Put money aside or withdraw (optionally for a goal), set a monthly savings target (it is reserved, so your daily allowance and "safe per day" shrink accordingly), progress for the month, total saved, 6-month bars, goals with progress, history you can undo.
 - **Receipt scanner**: take or pick a photo, local OCR (Tesseract, bundled, French + English) reads amount, date and merchant, you confirm before saving. The photo is compressed and kept in an on-device **receipt vault** (or discarded, your choice).
 - **Receipt vault**: gallery or list, search, filter by month and category, sort by date, amount or merchant, each receipt is linked to its expense, storage meter, one-tap recompression.
 - **Backup**: JSON (data only), JSON with receipt images, CSV export, JSON/CSV import.
@@ -21,6 +21,7 @@ Live: https://ryadlagdim.github.io/sous/
 
 ## Privacy
 
+- The live link is a demo on `ryadlagdim.github.io`, an address shared with other projects of the same owner. Browser storage is separated per address (origin), not per project folder, so any script on that address could read it. Only the owner publishes there, and this app loads no outside code, but for real salary and receipts prefer your own isolated host (own domain or separate account) or back up often. A backup (JSON) is always one tap away in Settings.
 - Data is stored in `localStorage` (entries) and `IndexedDB` (receipt images) of your browser. Nothing is uploaded.
 - A strict Content-Security-Policy blocks any request to other sites.
 - OCR runs fully in your browser from files in `vendor/`.
@@ -37,7 +38,7 @@ Live: https://ryadlagdim.github.io/sous/
 ## Develop
 
 ```
-npm test                       # 21 tests on the pure logic (node:test, no dependencies)
+npm test                       # 22 tests on the pure logic (node:test, no dependencies)
 python3 -m http.server 8080    # then open http://localhost:8080
 ```
 

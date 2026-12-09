@@ -144,6 +144,7 @@ function viewOverview() {
   ${ins.length ? `<section class="card span2"><h2>${esc(t('insights'))}</h2>${ins.map((i) => `<div class="insight"><span class="ic">${INSIGHT_ICON[i.k] || '💡'}</span><span>${esc(insightText(i))}</span></div>`).join('')}</section>` : ''}
   <section class="card"><h2>${esc(t('byCategory'))}</h2><div class="donutwrap">${donut(parts.map((c) => ({ v: c.spent, color: cat(c.id).color })), s.spent)}<div class="legend">${parts.slice(0, 8).map((c) => `<div class="lg"><span class="dot" style="background:${cat(c.id).color}"></span><span class="nm">${cat(c.id).icon} ${esc(cname(cat(c.id)))}</span><b>${esc(fmt(c.spent, { compact: true }))}</b><span class="mut small">${pct(c.pct)}%</span></div>`).join('')}</div></div></section>
   <section class="card"><h2>${esc(t('dailyTrend'))}</h2>${dailyBars(s.daily, allowance, s.dayNow, cur ? s.dayNow : 0)}<div class="small mut">${allowance != null ? `- - ${esc(t('allowance'))}: ${esc(fmt(allowance))}` : ''}</div></section>
+  ${(() => { const sm = L.savingsSummary(S, ui.ym); return sm.target > 0 || sm.saved !== 0 || sm.overall > 0 ? `<section class="card span2" data-act="tab" data-v="savings" style="cursor:pointer"><div class="row between"><h2 style="margin:0">💰 ${esc(t('savings'))}</h2><b>${esc(fmt(sm.saved))}${sm.target > 0 ? ` <span class="mut small">${esc(t('of'))} ${esc(fmt(sm.target))}</span>` : ''}</b></div>${sm.pct != null ? bar(sm.pct) : ''}<div class="small mut" style="margin-top:6px">${esc(t('totalSaved'))}: ${esc(fmt(sm.overall))}</div></section>` : ''; })()}
   <section class="card span2"><h2>${esc(t('vsBudget'))}</h2>${budgeted.length ? budgeted.map((c) => { const r = c.spent / c.budget; return `<div style="margin:10px 0"><div class="row between small"><span>${cat(c.id).icon} ${esc(cname(cat(c.id)))}</span><span class="${r > 1 ? 'bad' : r >= 0.8 ? 'warn' : 'mut'}">${esc(fmt(c.spent, { compact: true }))} ${esc(t('of'))} ${esc(fmt(c.budget, { compact: true }))}</span></div>${bar(r, r > 1 ? 'over' : r >= 0.8 ? 'warn' : '')}</div>`; }).join('') : `<div class="mut">${esc(t('noBudget'))}</div>`}</section>`}
   </div>`;
 }
@@ -190,15 +191,38 @@ function viewBudget() {
   const s = L.monthStats(S, ui.ym);
   const catRows = S.categories.map((c) => `<div class="item" style="cursor:default"><div class="ico" style="background:${c.color}26">${c.icon}</div><div class="mid"><b>${esc(cname(c))}</b><span class="mut small">${esc(t('spent'))}: ${esc(fmt(s.byCat.find((x) => x.id === c.id)?.spent || 0))} ${esc(t('thisMonth'))}</span></div><input style="width:110px;text-align:right" inputmode="decimal" data-chg="budget" data-id="${esc(c.id)}" value="${c.budget || ''}" placeholder="0" aria-label="${esc(cname(c))}"></div>`).join('');
   const recs = S.recurring.map((r) => `<div class="item" data-act="editRec" data-id="${esc(r.id)}"><div class="ico" style="background:${cat(r.cat).color}26">${cat(r.cat).icon}</div><div class="mid"><b>${esc(r.note || cname(cat(r.cat)))}</b><span class="mut small">${esc(t('every'))} ${r.day}${r.active ? '' : ' · pause'}</span></div><div class="amt">${esc(fmt(r.amount))}</div></div>`).join('');
-  const goals = S.goals.map((g) => { const p = L.goalProgress(g); return `<div style="margin:12px 0"><div class="row between"><b>🎯 ${esc(g.name)}</b><span class="small ${p.done ? 'ok' : 'mut'}">${p.done ? esc(t('goalDone')) : `${esc(t('remaining'))} ${esc(fmt(p.remaining, { compact: true }))}`}</span></div>${bar(p.pct)}<div class="row between small mut" style="margin-top:4px"><span>${esc(fmt(g.saved))} / ${esc(fmt(g.target))}</span><span><a href="#" data-act="contribute" data-id="${esc(g.id)}" style="color:var(--pri)">+ ${esc(t('contribute'))}</a> · <a href="#" data-act="delGoal" data-id="${esc(g.id)}" class="bad">${esc(t('delete'))}</a></span></div></div>`; }).join('');
   return `<div class="grid two">
   <section class="card"><h2>${esc(t('salarySetup'))}</h2><div class="mut small">${esc(t('salaryHint'))}</div>
     <label>${esc(t('salaryAmount'))}</label><input id="sal-amt" inputmode="decimal" value="${sal.amount || ''}" placeholder="0">
     <div class="row"><div style="flex:1"><label>${esc(t('salaryDay'))}</label><input id="sal-day" type="number" min="1" max="31" value="${sal.day || 1}"></div><div style="flex:2"><label>${esc(t('source'))}</label><input id="sal-src" maxlength="60" value="${esc(sal.source)}"></div></div>
     <div class="btns"><button class="btn" data-act="saveSalary">${esc(t('save'))}</button><button class="btn sec" data-act="addIncome">+ ${esc(t('extraIncome'))}</button></div></section>
   <section class="card"><h2>${esc(t('recurring'))}</h2><div class="mut small">${esc(t('recHint'))}</div>${recs || `<div class="empty">${esc(t('noRec'))}</div>`}<div class="btns"><button class="btn sec" data-act="addRec">+ ${esc(t('addRec'))}</button></div></section>
-  <section class="card span2"><h2>${esc(t('budgetTitle'))}</h2><div class="mut small">${esc(t('budgetHint'))}</div>${catRows}<div class="row between" style="margin-top:10px"><b>${esc(t('totalBudget'))}</b><b>${esc(fmt(s.totalBudget))}</b></div></section>
-  <section class="card span2"><h2>${esc(t('goals'))}</h2>${goals || `<div class="mut">${esc(t('noGoals'))}</div>`}<div class="btns"><button class="btn sec" data-act="addGoal">+ ${esc(t('addGoal'))}</button></div></section></div>`;
+  <section class="card span2"><h2>${esc(t('budgetTitle'))}</h2><div class="mut small">${esc(t('budgetHint'))}</div>${catRows}<div class="row between" style="margin-top:10px"><b>${esc(t('totalBudget'))}</b><b>${esc(fmt(s.totalBudget))}</b></div></section></div>`;
+}
+
+function viewSavings() {
+  const sm = L.savingsSummary(S, ui.ym);
+  const cur = ui.ym === L.ymOf(L.today());
+  const hist = [...S.savings].sort((a, b) => b.date.localeCompare(a.date) || 0).slice(0, 30);
+  const gname = (id) => S.goals.find((g) => g.id === id)?.name || '';
+  const max = Math.max(1, ...sm.months.map((m) => Math.abs(m.saved)));
+  const bars = sm.months.map((m) => `<div style="flex:1 1 0;min-width:0;text-align:center"><div style="height:70px;display:flex;align-items:flex-end;justify-content:center"><div style="width:70%;height:${Math.max(3, Math.round(Math.abs(m.saved) / max * 70))}px;background:${m.saved < 0 ? 'var(--bad)' : 'var(--ok)'};border-radius:6px 6px 0 0"></div></div><div class="small mut">${esc(MONTHS[lang()][Number(m.ym.slice(5)) - 1].slice(0, 3))}</div><div class="small" style="overflow:hidden;text-overflow:ellipsis"><b>${esc(Math.round(m.saved).toLocaleString(lang() === 'fr' ? 'fr-FR' : 'en-US'))}</b></div></div>`).join('');
+  const goals = S.goals.map((g) => { const p = L.goalProgress(g); return `<div style="margin:12px 0"><div class="row between"><b>🎯 ${esc(g.name)}</b><span class="small ${p.done ? 'ok' : 'mut'}">${p.done ? esc(t('goalDone')) : `${esc(t('remaining'))} ${esc(fmt(p.remaining, { compact: true }))}`}</span></div>${bar(p.pct)}<div class="row between small mut" style="margin-top:4px"><span>${esc(fmt(g.saved))} / ${esc(fmt(g.target))}</span><span><a href="#" data-act="saveAside" data-id="${esc(g.id)}" style="color:var(--pri)">+ ${esc(t('contribute'))}</a> · <a href="#" data-act="delGoal" data-id="${esc(g.id)}" class="bad">${esc(t('delete'))}</a></span></div></div>`; }).join('');
+  const rows = hist.map((e) => `<div class="item" data-act="delSaving" data-id="${esc(e.id)}"><div class="ico" style="background:${e.amount > 0 ? 'rgba(22,163,74,.15)' : 'rgba(239,68,68,.15)'}">${e.amount > 0 ? '💰' : '↩️'}</div><div class="mid"><b>${esc(e.note || (e.goal ? gname(e.goal) : t('noGoalOpt')))}</b><span class="mut small">${esc(dayLabel(e.date))}${e.goal && e.note ? ` · 🎯 ${esc(gname(e.goal))}` : ''}</span></div><div class="amt ${e.amount > 0 ? 'in' : ''}">${e.amount > 0 ? '+' : '-'}${esc(fmt(Math.abs(e.amount)))}</div></div>`).join('');
+  return `${monthNav()}<div class="grid two">
+  <section class="card hero span2"><div class="lbl">${esc(t('savedMonth'))}</div>
+    <div class="big">${esc(fmt(sm.saved))}</div>
+    <small>${sm.target > 0 ? `${esc(t('monthlyTarget'))}: ${esc(fmt(sm.target))}${cur && sm.toGo > 0 ? ` · ${esc(t('toGo'))} ${esc(fmt(sm.toGo))}` : ''}` : esc(t('targetHint'))}${sm.rate != null && sm.saved > 0 ? ` · ${pct(sm.rate)}% ${esc(t('savedRate'))}` : ''}</small>
+    ${sm.pct != null ? bar(sm.pct, sm.pct >= 1 ? '' : '') : ''}
+    ${sm.target > 0 && sm.saved >= sm.target ? `<div class="small" style="margin-top:8px">${esc(t('targetReached'))}</div>` : ''}
+    <div class="stats"><div class="stat"><b>${esc(fmt(sm.overall, { compact: true }))}</b><span>${esc(t('totalSaved'))}</span></div><div class="stat"><b>${esc(fmt(L.monthStats(S, ui.ym).free, { compact: true }))}</b><span>${esc(t('freeLeft'))}</span></div></div>
+    <div class="btns"><button class="btn" data-act="saveAside">+ ${esc(t('saveAside'))}</button><button class="btn sec" data-act="withdraw">− ${esc(t('withdraw'))}</button></div></section>
+  <section class="card"><h2>${esc(t('monthlyTarget'))}</h2><div class="mut small">${esc(t('targetHint'))}</div>
+    <label>${esc(t('amount'))}</label><input id="sav-target" inputmode="decimal" value="${S.settings.savingsTarget || ''}" placeholder="0">
+    <div class="btns"><button class="btn" data-act="saveTarget">${esc(t('save'))}</button></div></section>
+  <section class="card"><h2>${esc(t('last6'))}</h2><div class="row" style="align-items:flex-end;gap:4px">${bars}</div></section>
+  <section class="card span2"><h2>${esc(t('goals'))}</h2>${goals || `<div class="mut">${esc(t('noGoals'))}</div>`}<div class="btns"><button class="btn sec" data-act="addGoal">+ ${esc(t('addGoal'))}</button></div></section>
+  <section class="card span2"><h2>${esc(t('savingsHistory'))}</h2>${rows || `<div class="empty">${esc(t('noSavings'))}</div>`}</section></div>`;
 }
 
 function viewInsights() {
@@ -245,15 +269,15 @@ function viewSettings() {
     <label>${esc(t('currency'))}</label><select id="cur">${L.CURRENCIES.map((c) => `<option ${c === s.currency ? 'selected' : ''}>${c}</option>`).join('')}</select>
     <label>${esc(t('theme'))}</label><div class="seg">${['auto', 'light', 'dark'].map((x) => `<button class="${s.theme === x ? 'on' : ''}" data-act="setTheme" data-v="${x}">${esc(t(x))}</button>`).join('')}</div>
     <label>${esc(t('quality'))}</label><select id="rq-level">${[['low', 'qLow'], ['medium', 'qMed'], ['high', 'qHigh']].map(([v, k]) => `<option value="${v}" ${(localStorage.getItem('sous.q') || 'medium') === v ? 'selected' : ''}>${esc(t(k))}</option>`).join('')}</select></section>
-  <section class="card"><h2>${esc(t('data'))}</h2><div class="small mut">🔒 ${esc(t('privacy'))}</div>
+  <section class="card"><h2>${esc(t('data'))}</h2><div class="small mut">🔒 ${esc(t('privacy'))}</div><div class="small mut" style="margin-top:8px">⚠️ ${esc(t('privacyOrigin'))}</div>
     <div class="small mut" style="margin-top:8px">${esc(t('backup'))}: ${esc(s.lastBackup || t('never'))}</div>
     <div class="btns"><button class="btn" data-act="exportJson">${esc(t('exportJson'))}</button><button class="btn sec" data-act="exportFull">${esc(t('backupFull'))}</button><button class="btn sec" data-act="exportCsv">${esc(t('exportCsv'))}</button><button class="btn sec" data-act="importPick">${esc(t('importFile'))}</button><button class="btn sec" data-act="prefetch" id="prefetch">${esc(t('prefetch'))}</button><button class="btn sec" data-act="demo">${esc(t('loadDemo'))}</button><button class="btn bad" data-act="wipe">${esc(t('wipe'))}</button></div>
     <div class="small mut" style="margin-top:10px" id="storage"></div><div class="small mut" style="margin-top:6px">📲 ${esc(t('installHint'))}</div></section>
   <section class="card span2"><h2>${esc(t('manageCats'))}</h2><div class="chips">${S.categories.map((c) => `<button class="chip" data-act="editCat" data-id="${esc(c.id)}">${c.icon} ${esc(cname(c))}</button>`).join('')}<button class="chip" data-act="addCat">+ ${esc(t('newCat'))}</button></div></section></div>`;
 }
 
-const TABS = [['overview', '🏠', 'overview'], ['day', '📅', 'day'], ['spending', '🧾', 'transactions'], ['receipts', '📸', 'receipts'], ['budget', '🎯', 'budget'], ['insights', '📊', 'insights']];
-const VIEWS = { overview: viewOverview, day: viewDay, spending: viewSpending, receipts: viewReceipts, budget: viewBudget, insights: viewInsights, settings: viewSettings };
+const TABS = [['overview', '🏠', 'overview'], ['day', '📅', 'day'], ['spending', '🧾', 'transactions'], ['receipts', '📸', 'receipts'], ['budget', '🎯', 'budget'], ['savings', '💰', 'savings'], ['insights', '📊', 'insights']];
+const VIEWS = { overview: viewOverview, day: viewDay, spending: viewSpending, receipts: viewReceipts, budget: viewBudget, savings: viewSavings, insights: viewInsights, settings: viewSettings };
 
 function applyTheme() {
   const th = S.settings.theme;
@@ -426,7 +450,7 @@ function openReceipt(id) {
 // ----- report -----
 function reportText() {
   const { s, cmp, cats, top } = L.reportData(S, ui.ym);
-  const lines = [`Sous - ${monthName(ui.ym)}`, '', `${t('income')}: ${fmt(s.income)}`, `${t('spent')}: ${fmt(s.spent)}`, `${t('left')}: ${fmt(s.left)}${s.savingsRate != null ? ` (${pct(s.savingsRate)}%)` : ''}`, `${t('avgDay')}: ${fmt(s.avgPerDay)}`, ''];
+  const lines = [`Sous - ${monthName(ui.ym)}`, '', `${t('income')}: ${fmt(s.income)}`, `${t('spent')}: ${fmt(s.spent)}`, `${t('left')}: ${fmt(s.left)}${s.savingsRate != null ? ` (${pct(s.savingsRate)}%)` : ''}`, `${t('avgDay')}: ${fmt(s.avgPerDay)}`, ...(s.saved || s.savingsTarget ? [`${t('savings')}: ${fmt(s.saved)}${s.savingsTarget ? ` / ${fmt(s.savingsTarget)}` : ''}`] : []), ''];
   lines.push(`${t('byCategory')}:`); for (const c of cats) lines.push(`  ${cat(c.id).icon} ${cname(cat(c.id))}: ${fmt(c.spent)} (${pct(c.pct)}%)${c.budget ? ` / ${t('budget')} ${fmt(c.budget)}` : ''}`);
   if (top.length) { lines.push('', `${t('topExp')}:`); for (const e of top) lines.push(`  ${e.date} ${fmt(e.amount)} ${e.note || cname(cat(e.cat))}`); }
   if (cmp.b.spent > 0) lines.push('', `${t('vsPrev')}: ${cmp.diff > 0 ? '+' : ''}${fmt(cmp.diff)}${cmp.pct != null ? ` (${cmp.pct > 0 ? '+' : ''}${pct(cmp.pct)}%)` : ''}`);
@@ -515,7 +539,11 @@ const A = {
   addRec: () => recForm(null),
   editRec: (el) => recForm(S.recurring.find((r) => r.id === el.dataset.id)),
   addGoal: () => genericForm({ title: t('addGoal'), fields: [{ id: 'n', label: t('goalName') }, { id: 'a', label: t('goalTarget'), dec: true }], onSubmit: () => { const a = L.parseAmount(gval('a')); if (!(a > 0)) return toast(t('invalidAmount')); S.goals.push({ id: L.uid(), name: gval('n').trim().slice(0, 60) || 'Goal', target: L.round2(a), saved: 0 }); save(); closeSheet(); render(); } }),
-  contribute: (el) => { const g = S.goals.find((x) => x.id === el.dataset.id); if (g) genericForm({ title: g.name, fields: [{ id: 'a', label: t('contributeAmt'), dec: true }], submit: t('contribute'), onSubmit: () => { const a = L.parseAmount(gval('a')); if (!Number.isFinite(a) || a === 0) return toast(t('invalidAmount')); g.saved = Math.max(0, L.round2(g.saved + a)); save(); closeSheet(); render(); } }); },
+  contribute: (el) => A.saveAside(el),
+  saveAside: (el) => savingForm(1, el?.dataset?.id || ''),
+  withdraw: () => savingForm(-1, ''),
+  delSaving: (el) => { const e = S.savings.find((x) => x.id === el.dataset.id); if (!e) return; if (!confirm(`${t('delete')}?`)) return; L.removeSaving(S, e.id); save(); render(); toast(t('deleted'), { label: t('undo'), fn: () => { S.savings.push(e); const g = S.goals.find((x) => x.id === e.goal); if (g) g.saved = Math.max(0, L.round2(g.saved + e.amount)); save(); render(); } }); },
+  saveTarget: () => { const v = L.parseAmount($('#sav-target').value); S.settings.savingsTarget = Number.isFinite(v) && v > 0 ? L.round2(v) : 0; save(); render(); toast(t('saved')); },
   delGoal: (el) => { if (confirm(`${t('delete')}?`)) { S.goals = S.goals.filter((g) => g.id !== el.dataset.id); save(); render(); } },
   subToRec: (el) => { const x = L.detectSubscriptions(S)[Number(el.dataset.i)]; if (!x) return; S.recurring.push({ id: L.uid(), amount: x.amount, cat: x.cat, note: x.note, day: x.day, start: L.ymOf(L.today()), active: true }); L.applyAllRecurring(S); save(); render(); toast(t('recAdded')); },
   report: () => openSheet(`<h2>📄 ${esc(t('report'))}</h2><pre class="report" id="rep">${esc(reportText())}</pre><div class="btns noprint"><button class="btn sec" data-act="closeSheet">${esc(t('close'))}</button><button class="btn sec" data-act="copyRep">${esc(t('copy'))}</button><button class="btn" data-act="printRep">${esc(t('print'))}</button></div>`),
@@ -538,6 +566,21 @@ const A = {
   setupGo: () => { const a = L.parseAmount($('#su-amt').value); localStorage.setItem('sous.setup', '1'); if (a > 0) { S.settings.salary = { amount: L.round2(a), day: 1, source: '' }; L.applyAllRecurring(S); save(); } closeSheet(); render(); },
 };
 
+function savingForm(sign, goalId) {
+  const opts = [{ v: '', t: t('noGoalOpt') }, ...S.goals.map((g) => ({ v: g.id, t: `🎯 ${g.name}` }))];
+  genericForm({
+    title: sign > 0 ? t('saveAside') : t('withdraw'),
+    fields: [{ id: 'a', label: t('amount'), dec: true }, { id: 'g', label: t('forGoal'), type: 'select', options: opts, value: goalId }, { id: 'n', label: t('note') }],
+    submit: sign > 0 ? t('saveAside') : t('withdraw'),
+    onSubmit: () => {
+      const a = L.parseAmount(gval('a')); if (!(a > 0)) return toast(t('invalidAmount'));
+      const goal = gval('g'); const g = S.goals.find((x) => x.id === goal);
+      if (sign < 0 && g && a > g.saved) return toast(t('exceedsTotal'));
+      L.addSaving(S, { date: L.today(), amount: sign * a, goal, note: gval('n').trim() });
+      save(); closeSheet(); render(); toast(t('savedToast'));
+    },
+  });
+}
 function recForm(r) {
   genericForm({
     title: r ? t('edit') : t('addRec'),

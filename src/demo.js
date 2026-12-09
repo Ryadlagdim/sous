@@ -30,7 +30,14 @@ export function demoData(state, now = new Date()) {
       }
     }
   }
-  state.goals.push({ id: L.uid(), name: 'Laptop', target: 8000, saved: 2400 }, { id: L.uid(), name: 'Voyage', target: 3000, saved: 900 });
+  state.settings.savingsTarget = 800;
+  state.goals.push({ id: 'dg1', name: 'Laptop', target: 8000, saved: 0 }, { id: 'dg2', name: 'Voyage', target: 3000, saved: 0 });
+  for (let m = -3; m <= 0; m++) {
+    const ym = L.shiftMonth(cur, m);
+    const d1 = `${ym}-${L.pad(Math.min(5, ym === cur ? Number(t.slice(8)) : 5))}`;
+    L.addSaving(state, { date: d1, amount: 500 + Math.round(rnd() * 200), goal: 'dg1', note: '' });
+    if (m <= -1 || Number(t.slice(8)) >= 10) L.addSaving(state, { date: `${ym}-${L.pad(ym === cur ? Math.min(10, Number(t.slice(8))) : 10)}`, amount: 150 + Math.round(rnd() * 100), goal: 'dg2', note: '' });
+  }
   L.applyAllRecurring(state, now);
   return state;
 }

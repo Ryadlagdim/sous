@@ -240,3 +240,37 @@ test('projection does not extrapolate fixed costs', () => {
   const s = L.monthStats(st, '2026-12', NOW);
   assert.equal(s.projected, L.round2(2000 + 100 + (150 / 15) * 31));
 });
+
+test('savings: add, withdraw, goal link, target, summary, sanitize, csv', () => {
+  const st = L.defaultState();
+  st.settings.salary = { amount: 5000, day: 1, source: '' };
+  st.incomes.push({ id: 'i', date: '2026-03-01', amount: 5000, source: 'S', note: '' });
+  st.expenses.push({ id: 'e', date: '2026-03-02', amount: 1000, cat: 'food', note: 'x' });
+  st.goals.push({ id: 'g1', name: 'Laptop', target: 1000, saved: 0 });
+  st.settings.savingsTarget = 500;
+  L.addSaving(st, { date: '2026-03-05', amount: 300, goal: 'g1' });
+  L.addSaving(st, { date: '2026-03-06', amount: 100 });
+  assert.equal(st.goals[0].saved, 300);
+  const sm = L.savingsSummary(st, '2026-03');
+  assert.equal(sm.saved, 400); assert.equal(sm.toGo, 100); assert.equal(sm.pct, 0.8); assert.equal(sm.overall, 400);
+  assert.equal(L.monthStats(st, '2026-03').free, 3600);
+  const e = L.addSaving(st, { date: '2026-03-07', amount: -100, goal: 'g1' });
+  assert.equal(st.goals[0].saved, 200);
+  L.removeSaving(st, e.id); assert.equal(st.goals[0].saved, 300);
+  assert.equal(L.addSaving(st, { date: '2026-03-07', amount: 0 }), null);
+  assert.equal(L.addSaving(st, { date: '2026-03-07', amount: NaN }), null);
+  // allowance reserves the target when no budget is set
+  assert.equal(L.dailyAllowance(st, '2026-03'), Math.round((4500 / 31) * 100) / 100);
+  // sanitize keeps savings, drops junk, resets unknown goal link
+  const clean = L.sanitizeState(JSON.parse(L.exportJSON(st)));
+  assert.equal(clean.savings.length, 2); assert.equal(clean.settings.savingsTarget, 500);
+  const junk = L.sanitizeState({ savings: [{ date: 'bad', amount: 5 }, { date: '2026-01-01', amount: 0 }, { date: '2026-01-01', amount: 5, goal: 'nope' }] });
+  assert.equal(junk.savings.length, 1); assert.equal(junk.savings[0].goal, '');
+  // old backups without savings still load
+  assert.deepEqual(L.sanitizeState({ goals: [{ name: 'A', target: 10, saved: 4 }] }).savings, []);
+  assert.equal(L.savingsSummary(L.sanitizeState({ goals: [{ name: 'A', target: 10, saved: 4 }] }), '2026-03').overall, 4);
+  // csv round trip: savings come back as savings, not expenses
+  const csv = L.exportCSV(st); const fresh = L.defaultState(); L.importCSV(fresh, csv);
+  assert.equal(fresh.savings.length, 2); assert.equal(fresh.expenses.length, 1);
+  const again = L.importCSV(fresh, csv); assert.equal(again.added, 0);
+});
