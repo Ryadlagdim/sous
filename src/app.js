@@ -277,7 +277,20 @@ function viewSettings() {
   <section class="card span2"><h2>${esc(t('manageCats'))}</h2><div class="chips">${S.categories.map((c) => `<button class="chip" data-act="editCat" data-id="${esc(c.id)}">${c.icon} ${esc(cname(c))}</button>`).join('')}<button class="chip" data-act="addCat">+ ${esc(t('newCat'))}</button></div></section></div>`;
 }
 
-const TABS = [['overview', '🏠', 'overview'], ['day', '📅', 'day'], ['spending', '🧾', 'transactions'], ['receipts', '📸', 'receipts'], ['budget', '🎯', 'budget'], ['savings', '💰', 'savings'], ['insights', '📊', 'insights']];
+// ---------- icons (inline SVG: same shape on every phone, no emoji font needed) ----------
+const svg = (body) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${body}</svg>`;
+const ICONS = {
+  overview: svg('<path d="M3 10.6 12 3.5l9 7.1"/><path d="M5.5 9.2V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.2"/><path d="M10 21v-6h4v6"/>'),
+  day: svg('<rect x="3.5" y="5.5" width="17" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10.5h17"/><path d="M8 14.5h3M8 17.5h6"/>'),
+  spending: svg('<path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2z"/><path d="M9.5 8h5M9.5 12h5"/>'),
+  receipts: svg('<path d="M3.5 8.5h3l1.8-2.2h7.4L17.5 8.5h3V20a1 1 0 0 1-1 1H4.5a1 1 0 0 1-1-1z"/><circle cx="12" cy="14" r="3.4"/>'),
+  budget: svg('<circle cx="12" cy="12" r="8.2"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/>'),
+  savings: svg('<ellipse cx="12" cy="6.5" rx="6.8" ry="2.8"/><path d="M5.2 6.5v11c0 1.6 3 2.9 6.8 2.9s6.8-1.3 6.8-2.9v-11"/><path d="M5.2 12c0 1.6 3 2.9 6.8 2.9s6.8-1.3 6.8-2.9"/>'),
+  insights: svg('<path d="M3.5 20.5h17"/><path d="M7 20.5v-6M12 20.5v-10M17 20.5v-14"/>'),
+  settings: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>'),
+};
+
+const TABS = [['overview', 'overview'], ['day', 'day'], ['spending', 'transactions'], ['receipts', 'receipts'], ['budget', 'budget'], ['savings', 'savings'], ['insights', 'insights']];
 const VIEWS = { overview: viewOverview, day: viewDay, spending: viewSpending, receipts: viewReceipts, budget: viewBudget, savings: viewSavings, insights: viewInsights, settings: viewSettings };
 
 function applyTheme() {
@@ -292,8 +305,8 @@ function applyTheme() {
 function render() {
   applyTheme();
   urls.forEach((u) => URL.revokeObjectURL(u)); urls = [];
-  $('#top').innerHTML = `<div class="brand">Sous<small>${esc(t('tagline'))}</small></div><button class="iconbtn" data-act="tab" data-v="settings" aria-label="${esc(t('settings'))}">⚙️</button>`;
-  $('#nav').innerHTML = `<div class="in">${TABS.map(([id, ic, k]) => `<button class="${ui.tab === id ? 'on' : ''}" data-act="tab" data-v="${id}"><span>${ic}</span>${esc(t(k))}</button>`).join('')}</div>`;
+  $('#top').innerHTML = `<div class="brand">Sous<small>${esc(t('tagline'))}</small></div><button class="iconbtn" data-act="tab" data-v="settings" aria-label="${esc(t('settings'))}">${ICONS.settings}</button>`;
+  $('#nav').innerHTML = `<div class="in">${TABS.map(([id, k]) => `<button class="${ui.tab === id ? 'on' : ''}" data-act="tab" data-v="${id}"><span>${ICONS[id]}</span>${esc(t(k))}</button>`).join('')}</div>`;
   $('#nav').setAttribute('aria-label', t('navMain'));
   $('#fab').setAttribute('aria-label', t('add'));
   $('#view').innerHTML = VIEWS[ui.tab]();

@@ -9,7 +9,8 @@ button{cursor:pointer}
 #top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;background:linear-gradient(135deg,var(--pri),#115e59);color:#fff}
 #top .brand{font-weight:800;font-size:20px;letter-spacing:.2px;flex:1}
 #top .brand small{display:block;font-weight:500;font-size:12px;opacity:.85}
-.iconbtn{background:rgba(255,255,255,.16);border:0;color:#fff;border-radius:12px;width:40px;height:40px;font-size:18px}
+.iconbtn{background:rgba(255,255,255,.16);border:0;color:#fff;border-radius:12px;width:40px;height:40px;font-size:18px;display:flex;align-items:center;justify-content:center}
+.iconbtn svg{width:20px;height:20px;display:block}
 .monthnav{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px 0}
 .monthnav b{font-size:18px;text-transform:capitalize}
 .monthnav button{background:var(--card);border:1px solid var(--line);border-radius:12px;width:42px;height:42px;font-size:18px;box-shadow:var(--shadow)}
@@ -73,6 +74,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px;font-weigh
 #nav .in{display:flex;width:100%;max-width:980px}
 #nav button{flex:1 1 0;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border:0;background:none;padding:8px 0 6px;color:var(--mut);font-size:10.5px;display:flex;flex-direction:column;align-items:center;gap:2px;height:var(--nav)}
 #nav button span{font-size:21px;line-height:1}
+#nav button span svg{width:22px;height:22px;display:block}
 #nav button.on{color:var(--pri)}
 :root[data-theme=dark] #nav button.on{color:var(--pri2)}
 #sheet{position:fixed;inset:0;z-index:50;background:rgba(2,6,23,.55);display:flex;align-items:flex-end;justify-content:center}
