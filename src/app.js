@@ -30,8 +30,7 @@ let urls = []; // object URLs to revoke
 let draft = null;
 
 // ---------- i18n / format ----------
-const navLanguages = () => (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language]);
-const lang = () => resolveLang(S.settings.lang, navLanguages());
+const lang = () => resolveLang(S.settings.lang);
 const MANIFESTS = { fr: 'manifest.webmanifest', en: 'manifest.en.webmanifest' };
 const t = (k, ...a) => { const v = (T[lang()] || T.en)[k]; return typeof v === 'function' ? v(...a) : v ?? k; };
 const fmtCache = {};
@@ -267,7 +266,7 @@ function viewSettings() {
   const s = S.settings;
   return `<div class="grid two">
   <section class="card"><h2>${esc(t('settings'))}</h2>
-    <label>${esc(t('language'))}</label><div class="seg">${[['', t('auto')], ['fr', 'Français'], ['en', 'English']].map(([v, l]) => `<button class="${(s.lang || '') === v ? 'on' : ''}" data-act="setLang" data-v="${v}">${esc(l)}</button>`).join('')}</div><div class="small mut">${esc(t('langHint'))}</div>
+    <label>${esc(t('language'))}</label><div class="seg">${[['fr', 'Français'], ['en', 'English']].map(([v, l]) => `<button class="${lang() === v ? 'on' : ''}" data-act="setLang" data-v="${v}">${esc(l)}</button>`).join('')}</div><div class="small mut">${esc(t('langHint'))}</div>
     <label>${esc(t('currency'))}</label><select id="cur">${L.CURRENCIES.map((c) => `<option ${c === s.currency ? 'selected' : ''}>${c}</option>`).join('')}</select>
     <label>${esc(t('theme'))}</label><div class="seg">${['auto', 'light', 'dark'].map((x) => `<button class="${s.theme === x ? 'on' : ''}" data-act="setTheme" data-v="${x}">${esc(t(x))}</button>`).join('')}</div>
     <label>${esc(t('quality'))}</label><select id="rq-level">${[['low', 'qLow'], ['medium', 'qMed'], ['high', 'qHigh']].map(([v, k]) => `<option value="${v}" ${(localStorage.getItem('sous.q') || 'medium') === v ? 'selected' : ''}>${esc(t(k))}</option>`).join('')}</select></section>

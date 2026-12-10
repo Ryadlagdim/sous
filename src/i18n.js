@@ -43,7 +43,7 @@ export const T = {
     i_peak: (p) => `Ton plus gros jour : le ${p.day} avec ${p.amount}.`,
     i_fixed: (p) => `Charges fixes (récurrentes) : ${p.amount}, soit ${p.pct}% de tes dépenses.`,
     title: 'Sous - où part ton argent', navMain: 'Navigation principale', emoji: 'Emoji',
-    langHint: 'Par défaut, l’appli suit la langue de ton navigateur (français si elle n’est pas reconnue).',
+    langHint: 'L’appli est en français par défaut, pour tout le monde. Choisis English pour l’anglais : ton choix est gardé.',
     pause: 'en pause', monthsCount: (n) => `${n} mois`, searchReceiptsPh: 'Chercher un reçu…',
     prevDay: 'Jour précédent', nextDay: 'Jour suivant',
     storageFull: 'Stockage plein ou bloqué : fais une sauvegarde.', receiptNotSaved: 'Reçu non enregistré (stockage).',
@@ -94,7 +94,7 @@ export const T = {
     i_peak: (p) => `Your biggest day: day ${p.day} with ${p.amount}.`,
     i_fixed: (p) => `Fixed (recurring) costs: ${p.amount}, ${p.pct}% of spending.`,
     title: 'Sous - where your money goes', navMain: 'Main navigation', emoji: 'Emoji',
-    langHint: 'By default the app follows your browser language (French when it is not recognised).',
+    langHint: 'The app is in French by default, for everyone. Pick English for English: your choice is kept.',
     pause: 'paused', monthsCount: (n) => `${n} month${n === 1 ? '' : 's'}`, searchReceiptsPh: 'Search receipts…',
     prevDay: 'Previous day', nextDay: 'Next day',
     storageFull: 'Storage full or blocked: make a backup.', receiptNotSaved: 'Receipt not saved (storage).',
@@ -103,24 +103,11 @@ export const T = {
   },
 };
 export const LANGS = ['fr', 'en'];
+export const DEFAULT_LANG = 'fr';
 
-/**
- * Which language to use for a browser language list (navigator.languages, most wanted first).
- * The first supported language wins; French when nothing matches or nothing is known.
- */
-export function detectLang(navLanguages) {
-  const list = Array.isArray(navLanguages) ? navLanguages : navLanguages ? [navLanguages] : [];
-  for (const raw of list) {
-    const code = String(raw || '').trim().toLowerCase();
-    if (/^fr\b/.test(code)) return 'fr';
-    if (/^en\b/.test(code)) return 'en';
-  }
-  return 'fr';
-}
-
-/** The saved choice wins; otherwise the browser decides. */
-export function resolveLang(saved, navLanguages) {
-  return LANGS.includes(saved) ? saved : detectLang(navLanguages);
+/** The saved choice wins; French for everyone else, whatever the browser asks for. */
+export function resolveLang(saved) {
+  return LANGS.includes(saved) ? saved : DEFAULT_LANG;
 }
 
 export const MONTHS_SHORT = {

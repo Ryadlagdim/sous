@@ -46,7 +46,7 @@ No build step, no dependencies. Files: `src/logic.js` (pure logic), `src/app.js`
 
 ### Translations
 
-All user-visible text lives in `src/i18n.js`: one `T.fr` and one `T.en` block with the same keys (a test fails if a key is missing on one side, or if `app.js` uses a key that does not exist). Dates, numbers and currency use `Intl` in the selected language. The saved choice is `settings.lang` (`null` = follow the browser, via `detectLang()`; French when the browser language is neither French nor English).
+All user-visible text lives in `src/i18n.js`: one `T.fr` and one `T.en` block with the same keys (a test fails if a key is missing on one side, or if `app.js` uses a key that does not exist). Dates, numbers and currency use `Intl` in the selected language. The saved choice is `settings.lang`; `null` means French, which is the default for every visitor (no browser detection).
 
 ## En français
 
@@ -67,7 +67,7 @@ En ligne : https://ryadlagdim.github.io/sous/
 - **Scanner de reçus** : prends ou choisis une photo, l'OCR tourne sur l'appareil (Tesseract inclus, français + anglais), il lit le montant, la date et le commerçant, tu vérifies avant d'enregistrer. La photo est compressée et gardée dans un **coffre à reçus** sur l'appareil (ou jetée, à ton choix).
 - **Coffre à reçus** : galerie ou liste, recherche, filtre par mois et par catégorie, tri par date, montant ou commerçant, chaque reçu relié à sa dépense, jauge d'espace utilisé, recompression en un geste.
 - **Sauvegardes** : JSON (données seules), JSON avec les photos des reçus, export CSV, import JSON/CSV.
-- **Français et anglais partout** : chaque écran, chaque message, chaque reçu, chaque analyse et le rapport du mois. Le choix est dans Réglages (*Auto / Français / English*) ; *Auto* suit la langue du navigateur et prend le français quand le navigateur ne demande ni français ni anglais. MAD par défaut (EUR, USD, GBP, CAD, AED, SAR, CHF, XOF, TND, DZD disponibles), thème clair/sombre.
+- **Français et anglais partout** : chaque écran, chaque message, chaque reçu, chaque analyse et le rapport du mois. Le choix est dans Réglages (*Français / English*) ; l'appli s'ouvre en français pour tout le monde, quelle que soit la langue du navigateur, et retient English une fois choisi. MAD par défaut (EUR, USD, GBP, CAD, AED, SAR, CHF, XOF, TND, DZD disponibles), thème clair/sombre.
 
 ### Confidentialité
 

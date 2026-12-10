@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { T, MONTHS, MONTHS_SHORT, LANGS, detectLang, resolveLang } from '../src/i18n.js';
+import { T, MONTHS, MONTHS_SHORT, LANGS, DEFAULT_LANG, resolveLang } from '../src/i18n.js';
 
 const KEYS = Object.keys(T.fr);
 
@@ -61,28 +61,15 @@ test('month names are complete in both languages', () => {
   }
 });
 
-test('detectLang follows the browser list, French when unsure', () => {
-  assert.equal(detectLang(['fr-FR']), 'fr');
-  assert.equal(detectLang(['fr-CA', 'en-US']), 'fr');
-  assert.equal(detectLang(['en-US']), 'en');
-  assert.equal(detectLang(['en-GB', 'fr-FR']), 'en');
-  assert.equal(detectLang(['de-DE', 'en-US']), 'en');
-  assert.equal(detectLang(['de-DE', 'es-ES']), 'fr'); // nothing we speak: French
-  assert.equal(detectLang(['']), 'fr');
-  assert.equal(detectLang([]), 'fr');
-  assert.equal(detectLang(undefined), 'fr');
-  assert.equal(detectLang(null), 'fr');
-  assert.equal(detectLang('fr'), 'fr');
-  assert.equal(detectLang('EN-us'), 'en');
-});
-
-test('resolveLang: a saved choice wins over the browser', () => {
-  assert.equal(resolveLang('en', ['fr-FR']), 'en');
-  assert.equal(resolveLang('fr', ['en-US']), 'fr');
-  assert.equal(resolveLang(null, ['en-US']), 'en');
-  assert.equal(resolveLang(undefined, ['fr-FR']), 'fr');
-  assert.equal(resolveLang('de', ['en-US']), 'en');
-  assert.equal(resolveLang('', []), 'fr');
+test('French by default for everyone, the saved choice wins', () => {
+  assert.equal(DEFAULT_LANG, 'fr');
+  assert.equal(resolveLang(undefined), 'fr');
+  assert.equal(resolveLang(null), 'fr');
+  assert.equal(resolveLang(''), 'fr');
+  assert.equal(resolveLang('de'), 'fr');
+  assert.equal(resolveLang('en'), 'en');
+  assert.equal(resolveLang('fr'), 'fr');
+  assert.equal(resolveLang('EN'), 'fr'); // only the stored values count
 });
 
 test('short month names are complete and really short', () => {
